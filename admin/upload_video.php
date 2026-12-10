@@ -207,6 +207,52 @@ $subjects = $conn->query("SELECT * FROM subjects ORDER BY id ASC");
             <button type="submit" class="btn btn-arsha px-4">Publish Chapter Video</button>
         </form>
     </div>
+<?php
+$existing_lessons = $conn->query("
+    SELECT l.id, l.chapter_number, l.lesson_code, l.chapter_title, l.video_type, c.class_name, s.subject_name
+    FROM lessons l
+    JOIN classes c ON l.class_id = c.id
+    JOIN subjects s ON l.subject_id = s.id
+    ORDER BY c.id ASC, s.id ASC, l.chapter_number ASC, l.id ASC
+");
+?>
+    <div class="card arsha-card mt-4">
+        <div class="card-header bg-white fw-bold">Manage / Edit Uploaded Videos</div>
+        <div class="table-responsive">
+            <table class="table table-striped mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Class</th>
+                        <th>Subject</th>
+                        <th>Video</th>
+                        <th>Source</th>
+                        <th>Edit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (!$existing_lessons || $existing_lessons->num_rows === 0): ?>
+                    <tr><td colspan="5" class="text-center text-muted py-3">No videos uploaded yet.</td></tr>
+                <?php else: ?>
+                    <?php while ($exL = $existing_lessons->fetch_assoc()): ?>
+                        <tr>
+                            <td><?= e($exL['class_name']) ?></td>
+                            <td><?= e($exL['subject_name']) ?></td>
+                            <td>
+                                <span class="badge me-1" style="background-color:#00892a;"><?= e($exL['lesson_code'] ?? ($exL['chapter_number'] . '.1')) ?></span>
+                                <?= e($exL['chapter_title']) ?>
+                            </td>
+                            <td><span class="badge bg-light text-dark border"><?= e($exL['video_type']) ?></span></td>
+                            <td>
+                                <a href="edit_video.php?id=<?= (int)$exL['id'] ?>" class="btn btn-outline-dark btn-sm rounded-pill px-3">Edit</a>
+                            </td>
+                        </tr>
+                    <?php endwhile; ?>
+                <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
 </main>
 
 <?php include '../includes/footer.php'; ?>

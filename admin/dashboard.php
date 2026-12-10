@@ -116,6 +116,8 @@ $inquiry_count = $inquiries ? (int)$inquiries->num_rows : 0;
 
 $filter_class = isset($_GET['class_id']) ? (int)$_GET['class_id'] : 0;
 $search_q     = trim($_GET['q'] ?? '');
+$vid_class    = isset($_GET['vid_class_id']) ? (int)$_GET['vid_class_id'] : 0;
+$vid_subject  = isset($_GET['vid_subject_id']) ? (int)$_GET['vid_subject_id'] : 0;
 
 $video_count   = (int)$conn->query("SELECT COUNT(*) AS cnt FROM lessons")->fetch_assoc()['cnt'];
 $student_count = (int)$conn->query("SELECT COUNT(*) AS cnt FROM users WHERE role = 'student'")->fetch_assoc()['cnt'];
@@ -125,6 +127,12 @@ $classes_list = [];
 $cls_res = $conn->query("SELECT id, class_name FROM classes ORDER BY id ASC");
 while ($r = $cls_res->fetch_assoc()) {
     $classes_list[] = $r;
+}
+
+$subjects_list = [];
+$sub_res = $conn->query("SELECT id, subject_name FROM subjects ORDER BY id ASC");
+while ($r = $sub_res->fetch_assoc()) {
+    $subjects_list[] = $r;
 }
 
 $hasCodeCol = false;
@@ -137,13 +145,33 @@ $codeOrder  = $hasCodeCol
     ? ", CAST(SUBSTRING_INDEX(l.lesson_code, '.', 1) AS UNSIGNED) ASC, CAST(SUBSTRING_INDEX(CONCAT(l.lesson_code, '.0'), '.', -1) AS UNSIGNED) ASC, l.id ASC"
     : ", l.id ASC";
 
-$lessons = $conn->query("
+$vid_sql = "
     SELECT l.id, l.chapter_number, {$codeSelect}, l.chapter_title, l.video_type, c.class_name, s.subject_name
     FROM lessons l
     JOIN classes c ON l.class_id = c.id
     JOIN subjects s ON l.subject_id = s.id
-    ORDER BY c.id ASC, s.id ASC, l.chapter_number ASC{$codeOrder}
-");
+    WHERE 1=1
+";
+$vid_types = "";
+$vid_params = [];
+if ($vid_class > 0) {
+    $vid_sql .= " AND l.class_id = ?";
+    $vid_types .= "i";
+    $vid_params[] = $vid_class;
+}
+if ($vid_subject > 0) {
+    $vid_sql .= " AND l.subject_id = ?";
+    $vid_types .= "i";
+    $vid_params[] = $vid_subject;
+}
+$vid_sql .= " ORDER BY c.id ASC, s.id ASC, l.chapter_number ASC{$codeOrder}";
+
+$vid_stmt = $conn->prepare($vid_sql);
+if (!empty($vid_params)) {
+    $vid_stmt->bind_param($vid_types, ...$vid_params);
+}
+$vid_stmt->execute();
+$lessons = $vid_stmt->get_result();
 
 $st_sql = "
     SELECT u.id, u.full_name, u.username, u.class_id, c.class_name
@@ -244,6 +272,42 @@ $inquiry_count = $inquiries ? (int)$inquiries->num_rows : 0;
 
     <div class="card arsha-card mb-4">
         <div class="card-header bg-white fw-bold">Uploaded Chapter Videos (Classes 1–8)</div>
+        <div class="p-3 border-bottom bg-light">
+            <form method="GET" class="row g-2 align-items-center">
+                <?php if ($filter_class > 0): ?>
+                    <input type="hidden" name="class_id" value="<?= (int)$filter_class ?>">
+                <?php endif; ?>
+                <?php if ($search_q !== ''): ?>
+                    <input type="hidden" name="q" value="<?= e($search_q) ?>">
+                <?php endif; ?>
+                <div class="col-md-4">
+                    <select name="vid_class_id" class="form-select form-select-sm">
+                        <option value="0">All Classes (1–8)</option>
+                        <?php foreach ($classes_list as $cl): ?>
+                            <option value="<?= (int)$cl['id'] ?>" <?= $vid_class === (int)$cl['id'] ? 'selected' : '' ?>>
+                                <?= e($cl['class_name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <select name="vid_subject_id" class="form-select form-select-sm">
+                        <option value="0">All Subjects</option>
+                        <?php foreach ($subjects_list as $sb): ?>
+                            <option value="<?= (int)$sb['id'] ?>" <?= $vid_subject === (int)$sb['id'] ? 'selected' : '' ?>>
+                                <?= e($sb['subject_name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-arsha-dark flex-grow-1">Filter Videos</button>
+                    <?php if ($vid_class > 0 || $vid_subject > 0): ?>
+                        <a href="dashboard.php<?= ($filter_class > 0 || $search_q !== '') ? ('?class_id=' . (int)$filter_class . '&q=' . urlencode($search_q)) : '' ?>" class="btn btn-sm btn-outline-secondary">Reset</a>
+                    <?php endif; ?>
+                </div>
+            </form>
+        </div>
         <div class="table-responsive">
             <table class="table table-striped mb-0 align-middle">
                 <thead>
@@ -269,6 +333,7 @@ $inquiry_count = $inquiries ? (int)$inquiries->num_rows : 0;
                             </td>
                             <td><span class="badge bg-light text-dark border"><?= e($l['video_type']) ?></span></td>
                             <td>
+                                <a href="edit_video.php?id=<?= (int)$l['id'] ?>" class="btn btn-outline-dark btn-sm rounded-pill px-3 me-1">Edit</a>
                                 <form method="POST" class="d-inline" onsubmit="return confirm('Delete this video?');">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="delete_lesson_id" value="<?= (int)$l['id'] ?>">
