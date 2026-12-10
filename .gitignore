@@ -1,0 +1,5 @@
+config/local.php
+uploads/videos/*
+!uploads/videos/.gitkeep
+.DS_Store
+Thumbs.db

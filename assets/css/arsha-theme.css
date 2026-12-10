@@ -1,0 +1,152 @@
+:root {
+    --arsha-primary: #FE5D37;
+    --arsha-primary-dark: #e04722;
+    --arsha-dark: #103741;
+    --arsha-light: #FFF5F3;
+    --arsha-cream: #FFF9F7;
+    --arsha-text: #4b5563;
+}
+
+body {
+    font-family: 'Heebo', 'Segoe UI', sans-serif;
+    background-color: var(--arsha-cream);
+    color: var(--arsha-text);
+}
+
+h1, h2, h3, h4, h5, h6, .brand-font {
+    font-family: 'Lobster Two', Georgia, serif;
+    color: var(--arsha-dark);
+}
+
+.topbar-arsha {
+    background-color: var(--arsha-dark);
+    color: #ffffff;
+    font-size: 0.86rem;
+}
+
+.navbar-arsha {
+    background-color: #ffffff;
+    border-bottom: 1px solid rgba(16, 55, 65, 0.08);
+}
+
+.navbar-arsha .nav-link {
+    color: var(--arsha-dark);
+    font-weight: 600;
+    padding: 0.6rem 1rem;
+}
+
+.navbar-arsha .nav-link:hover,
+.navbar-arsha .nav-link.active {
+    color: var(--arsha-primary);
+}
+
+.btn-arsha {
+    background-color: var(--arsha-primary);
+    border-color: var(--arsha-primary);
+    color: #ffffff;
+    border-radius: 50px;
+    font-weight: 600;
+}
+
+.btn-arsha:hover {
+    background-color: var(--arsha-primary-dark);
+    border-color: var(--arsha-primary-dark);
+    color: #ffffff;
+}
+
+.btn-arsha-dark {
+    background-color: var(--arsha-dark);
+    border-color: var(--arsha-dark);
+    color: #ffffff;
+    border-radius: 50px;
+    font-weight: 600;
+}
+
+.btn-arsha-dark:hover {
+    background-color: #0b262d;
+    border-color: #0b262d;
+    color: #ffffff;
+}
+
+.hero-arsha {
+    background: linear-gradient(125deg, #103741 0%, #194d5b 65%, #236374 100%);
+    color: #ffffff;
+    border-radius: 24px;
+    position: relative;
+    overflow: hidden;
+}
+
+.hero-arsha h1 {
+    color: #ffffff;
+}
+
+.section-badge {
+    display: inline-block;
+    background-color: var(--arsha-light);
+    color: var(--arsha-primary);
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 0.35rem 1rem;
+    border-radius: 50px;
+}
+
+.facility-pill {
+    background-color: var(--arsha-light);
+    border-radius: 22px;
+    padding: 1.6rem 1.3rem;
+    height: 100%;
+    transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.facility-pill:hover {
+    background-color: var(--arsha-primary);
+    color: #ffffff;
+    transform: translateY(-4px);
+}
+
+.facility-pill:hover h5,
+.facility-pill:hover p {
+    color: #ffffff !important;
+}
+
+.facility-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: var(--arsha-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    margin-bottom: 1rem;
+}
+
+.arsha-card {
+    background: #ffffff;
+    border: 1px solid rgba(16, 55, 65, 0.09);
+    border-radius: 18px;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.arsha-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 0.75rem 1.5rem rgba(16, 55, 65, 0.08);
+}
+
+.innovation-item {
+    background: #ffffff;
+    border-left: 4px solid var(--arsha-primary);
+    border-radius: 12px;
+    padding: 0.9rem 1.1rem;
+    box-shadow: 0 2px 10px rgba(16, 55, 65, 0.04);
+}
+
+.footer-arsha {
+    background-color: var(--arsha-dark);
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.footer-arsha h5 {
+    color: #ffffff;
+}
