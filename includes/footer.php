@@ -1,3 +1,6 @@
+
+
+
 <?php
 $bp = $base_path ?? '';
 ?>
@@ -16,6 +19,7 @@ $bp = $base_path ?? '';
           <li><a href="<?= e($bp) ?>index.php">Home</a></li>
           <li><a href="<?= e($bp) ?>index.php#about">About Us</a></li>
           <li><a href="<?= e($bp) ?>index.php#facilities">Facilities &amp; School Info</a></li>
+          <li><a href="<?= e($bp) ?>index.php#online-classes">Online Classes (Classes 1–8)</a></li>
           <li><a href="<?= e($bp) ?>login.php">Student &amp; Admin Login</a></li>
         </ul>
       </div>
@@ -28,7 +32,7 @@ $bp = $base_path ?? '';
     <hr class="border-secondary my-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center small">
       <span>&copy; Dr. Yesodharan's Arsha International Model School. All Rights Reserved.</span>
-      <span>Designed & Developed by<a href="https://arshainternationalschool.com/" target="_blank" class="text-decoration-none text-white"> Dr. Yesodharan's Arsha International Model School</a></span>
+      <span>Designed & Developed by <a href="https://arshainternationalschool.com/" target="_blank" class="text-decoration-none text-white">Dr. Yesodharan's Arsha International Model School</a></span>
     </div>
   </div>
 </footer>

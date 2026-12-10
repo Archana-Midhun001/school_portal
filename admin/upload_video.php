@@ -5,28 +5,61 @@ require_once '../config/db.php';
 $base_path = '../';
 $msg = "";
 
+// Ensure `lesson_code` column exists and unique key allows multiple videos per chapter (e.g., 1.1, 1.2, 1.3)
+try {
+    $colRes = $conn->query("SHOW COLUMNS FROM lessons LIKE 'lesson_code'");
+    if ($colRes && $colRes->num_rows === 0) {
+        $conn->query("ALTER TABLE lessons ADD COLUMN lesson_code VARCHAR(20) NOT NULL DEFAULT '1.1' AFTER chapter_number");
+        $conn->query("UPDATE lessons SET lesson_code = CONCAT(chapter_number, '.1') WHERE lesson_code = '' OR lesson_code = '1.1'");
+    }
+    $idxRes = $conn->query("SHOW INDEX FROM lessons WHERE Key_name = 'uq_class_subject_chapter'");
+    if ($idxRes && $idxRes->num_rows > 0) {
+        $conn->query("ALTER TABLE lessons DROP INDEX uq_class_subject_chapter");
+    }
+    $uqRes = $conn->query("SHOW INDEX FROM lessons WHERE Key_name = 'uq_class_subject_lesson_code'");
+    if ($uqRes && $uqRes->num_rows === 0) {
+        $conn->query("ALTER TABLE lessons ADD UNIQUE KEY uq_class_subject_lesson_code (class_id, subject_id, lesson_code)");
+    }
+} catch (mysqli_sql_exception $schemaEx) {
+    error_log("Lesson schema check notice: " . $schemaEx->getMessage());
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
 
     $class_id       = (int)($_POST['class_id'] ?? 0);
     $subject_id     = (int)($_POST['subject_id'] ?? 0);
     $chapter_number = (int)($_POST['chapter_number'] ?? 0);
+    $raw_code       = trim($_POST['lesson_code'] ?? '');
     $chapter_title  = trim($_POST['chapter_title'] ?? '');
     $video_type     = ($_POST['video_type'] ?? '') === 'youtube' ? 'youtube' : 'upload';
     $video_path     = "";
     $uploaded_abs   = null;
 
-    if ($class_id <= 0 || $subject_id <= 0 || $chapter_number <= 0 || $chapter_title === "") {
-        $msg = "<div class='alert alert-danger py-2 small'>Class, subject, chapter number, and title are required.</div>";
+    // Normalize or default lesson_code (e.g., "1.1", "1.2", "1.3")
+    if ($raw_code === '' && $chapter_number > 0) {
+        $cntStmt = $conn->prepare("SELECT COUNT(*) AS cnt FROM lessons WHERE class_id = ? AND subject_id = ? AND chapter_number = ?");
+        $cntStmt->bind_param("iii", $class_id, $subject_id, $chapter_number);
+        $cntStmt->execute();
+        $nextSub = ((int)($cntStmt->get_result()->fetch_assoc()['cnt'] ?? 0)) + 1;
+        $lesson_code = $chapter_number . '.' . $nextSub;
     } else {
-        // Check duplicate (class_id, subject_id, chapter_number)
+        $lesson_code = preg_replace('/\s+/', '', $raw_code);
+    }
+
+    if ($class_id <= 0 || $subject_id <= 0 || $chapter_number <= 0 || $chapter_title === "") {
+        $msg = "<div class='alert alert-danger py-2 small'>Class, subject, chapter number, and video title are required.</div>";
+    } elseif ($lesson_code === '' || !preg_match('/^[0-9]+(?:\.[0-9]+)?$/', $lesson_code)) {
+        $msg = "<div class='alert alert-danger py-2 small'>Lesson code must be a valid number or decimal like 1.1, 1.2, or 1.3.</div>";
+    } else {
+        // Check duplicate (class_id, subject_id, lesson_code)
         $dup = $conn->prepare(
-            "SELECT id FROM lessons WHERE class_id = ? AND subject_id = ? AND chapter_number = ? LIMIT 1"
+            "SELECT id FROM lessons WHERE class_id = ? AND subject_id = ? AND lesson_code = ? LIMIT 1"
         );
-        $dup->bind_param("iii", $class_id, $subject_id, $chapter_number);
+        $dup->bind_param("iis", $class_id, $subject_id, $lesson_code);
         $dup->execute();
         if ($dup->get_result()->fetch_assoc()) {
-            $msg = "<div class='alert alert-danger py-2 small'>A video already exists for this Class, Subject, and Chapter number. Delete the existing lesson or choose another chapter number.</div>";
+            $msg = "<div class='alert alert-danger py-2 small'>Video/Lesson code <strong>" . e($lesson_code) . "</strong> already exists for this Class and Subject. Use another code like 1.2 or 1.3.</div>";
         } elseif ($video_type === 'upload') {
             if (!isset($_FILES['video_file']) || $_FILES['video_file']['error'] !== UPLOAD_ERR_OK) {
                 $msg = "<div class='alert alert-danger py-2 small'>Please select a valid video file.</div>";
@@ -68,20 +101,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($video_path !== "" && $msg === "") {
             try {
                 $stmt = $conn->prepare(
-                    "INSERT INTO lessons (class_id, subject_id, chapter_number, chapter_title, video_type, video_path) VALUES (?, ?, ?, ?, ?, ?)"
+                    "INSERT INTO lessons (class_id, subject_id, chapter_number, lesson_code, chapter_title, video_type, video_path) VALUES (?, ?, ?, ?, ?, ?, ?)"
                 );
-                $stmt->bind_param("iiisss", $class_id, $subject_id, $chapter_number, $chapter_title, $video_type, $video_path);
+                $stmt->bind_param("iiissss", $class_id, $subject_id, $chapter_number, $lesson_code, $chapter_title, $video_type, $video_path);
                 $stmt->execute();
-                $msg = "<div class='alert alert-success py-2 small'>Chapter video uploaded successfully.</div>";
+                $msg = "<div class='alert alert-success py-2 small'>Video <strong>" . e($lesson_code) . "</strong> (Chapter " . (int)$chapter_number . ") uploaded successfully.</div>";
             } catch (mysqli_sql_exception $ex) {
                 error_log("Upload Video SQL Error: " . $ex->getMessage());
-                // Clean up orphaned uploaded video file on DB error
                 $base_uploads = realpath("../uploads/videos");
                 if ($uploaded_abs && $base_uploads && strpos($uploaded_abs, $base_uploads) === 0 && is_file($uploaded_abs)) {
                     @unlink($uploaded_abs);
                 }
                 if ((int)$ex->getCode() === 1062) {
-                    $msg = "<div class='alert alert-danger py-2 small'>Duplicate chapter detected for this Class and Subject.</div>";
+                    $msg = "<div class='alert alert-danger py-2 small'>Duplicate video code detected for this Class and Subject.</div>";
                 } else {
                     $msg = "<div class='alert alert-danger py-2 small'>Could not save lesson record. Uploaded file was cleaned up.</div>";
                 }
@@ -135,15 +167,22 @@ $subjects = $conn->query("SELECT * FROM subjects ORDER BY id ASC");
                         <?php endwhile; ?>
                     </select>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-2">
                     <label class="form-label fw-semibold">Chapter No.</label>
-                    <input type="number" name="chapter_number" class="form-control" min="1" max="100" required>
+                    <input type="number" id="chapNum" name="chapter_number" class="form-control" min="1" max="100" value="1" required>
                 </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Video No.</label>
+                    <input type="text" id="lessonCode" name="lesson_code" class="form-control" placeholder="1.1">
+                </div>
+            </div>
+            <div class="form-text mb-3">
+                Add multiple videos under Chapter 1 using codes like <code>1.1</code>, <code>1.2</code>, <code>1.3</code> (or leave Video No. blank to auto-assign).
             </div>
 
             <div class="row g-3 mb-3">
                 <div class="col-md-8">
-                    <label class="form-label fw-semibold">Chapter Title (English / മലയാളം / हिंदी)</label>
+                    <label class="form-label fw-semibold">Video / Topic Title (English / മലയാളം / हिंदी)</label>
                     <input type="text" name="chapter_title" class="form-control" maxlength="255" required>
                 </div>
                 <div class="col-md-4">

@@ -49,11 +49,13 @@ CREATE TABLE IF NOT EXISTS lessons (
     class_id INT NOT NULL,
     subject_id INT NOT NULL,
     chapter_number INT NOT NULL,
+    lesson_code VARCHAR(20) NOT NULL DEFAULT '1.1',
     chapter_title VARCHAR(255) NOT NULL,
     video_type ENUM('upload', 'youtube') NOT NULL DEFAULT 'upload',
     video_path VARCHAR(255) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_class_subject_chapter (class_id, subject_id, chapter_number),
+    UNIQUE KEY uq_class_subject_lesson_code (class_id, subject_id, lesson_code),
+    KEY idx_class_subject_chapter (class_id, subject_id, chapter_number),
     FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE,
     FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE
 );
@@ -64,4 +66,14 @@ CREATE TABLE IF NOT EXISTS login_attempts (
     username VARCHAR(60) NOT NULL,
     attempted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_ip_user_time (ip_address, username, attempted_at)
+);
+CREATE TABLE IF NOT EXISTS contact_messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(120) NOT NULL,
+    email VARCHAR(150) NULL,
+    phone VARCHAR(25) NULL,
+    topic VARCHAR(100) NOT NULL DEFAULT 'General Inquiry',
+    message TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_contact_created (created_at)
 );

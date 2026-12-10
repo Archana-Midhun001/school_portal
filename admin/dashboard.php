@@ -48,10 +48,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_student_id']))
     }
 }
 
+
+try {
+    $conn->query("
+        CREATE TABLE IF NOT EXISTS contact_messages (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            full_name VARCHAR(120) NOT NULL,
+            email VARCHAR(150) NULL,
+            phone VARCHAR(25) NULL,
+            topic VARCHAR(100) NOT NULL DEFAULT 'General Inquiry',
+            message TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_contact_created (created_at)
+        )
+    ");
+} catch (mysqli_sql_exception $ctEx) {
+    error_log("Contact messages table check notice: " . $ctEx->getMessage());
+}
+
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_inquiry_id'])) {
+    verify_csrf();
+    $inquiry_id = (int)$_POST['delete_inquiry_id'];
+    try {
+        $del_inq = $conn->prepare("DELETE FROM contact_messages WHERE id = ?");
+        $del_inq->bind_param("i", $inquiry_id);
+        $del_inq->execute();
+        $msg = "<div class='alert alert-success py-2 small'>Submitted inquiry deleted.</div>";
+    } catch (mysqli_sql_exception $ex) {
+        error_log("Dashboard Delete Inquiry Error: " . $ex->getMessage());
+        $msg = "<div class='alert alert-danger py-2 small'>Could not delete inquiry.</div>";
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_admin_id'])) {
     verify_csrf();
     $target_admin_id = (int)$_POST['delete_admin_id'];
     $current_user_id = (int)($_SESSION['user_id'] ?? 0);
+
+$inquiries = $conn->query("
+    SELECT id, full_name, email, phone, topic, message, created_at
+    FROM contact_messages
+    ORDER BY created_at DESC, id DESC
+");
+$inquiry_count = $inquiries ? (int)$inquiries->num_rows : 0;
+
 
     if ($target_admin_id === $current_user_id) {
         $msg = "<div class='alert alert-danger py-2 small'>You cannot delete the admin account you are currently logged into.</div>";
@@ -86,12 +127,22 @@ while ($r = $cls_res->fetch_assoc()) {
     $classes_list[] = $r;
 }
 
+$hasCodeCol = false;
+$colCheck = $conn->query("SHOW COLUMNS FROM lessons LIKE 'lesson_code'");
+if ($colCheck && $colCheck->num_rows > 0) {
+    $hasCodeCol = true;
+}
+$codeSelect = $hasCodeCol ? "l.lesson_code" : "CONCAT(l.chapter_number, '.1') AS lesson_code";
+$codeOrder  = $hasCodeCol
+    ? ", CAST(SUBSTRING_INDEX(l.lesson_code, '.', 1) AS UNSIGNED) ASC, CAST(SUBSTRING_INDEX(CONCAT(l.lesson_code, '.0'), '.', -1) AS UNSIGNED) ASC, l.id ASC"
+    : ", l.id ASC";
+
 $lessons = $conn->query("
-    SELECT l.id, l.chapter_number, l.chapter_title, l.video_type, c.class_name, s.subject_name
+    SELECT l.id, l.chapter_number, {$codeSelect}, l.chapter_title, l.video_type, c.class_name, s.subject_name
     FROM lessons l
     JOIN classes c ON l.class_id = c.id
     JOIN subjects s ON l.subject_id = s.id
-    ORDER BY c.id ASC, s.id ASC, l.chapter_number ASC
+    ORDER BY c.id ASC, s.id ASC, l.chapter_number ASC{$codeOrder}
 ");
 
 $st_sql = "
@@ -131,6 +182,14 @@ $admins = $conn->query("
     ORDER BY id ASC
 ");
 $current_user_id = (int)($_SESSION['user_id'] ?? 0);
+
+$inquiries = $conn->query("
+    SELECT id, full_name, email, phone, topic, message, created_at
+    FROM contact_messages
+    ORDER BY created_at DESC, id DESC
+");
+$inquiry_count = $inquiries ? (int)$inquiries->num_rows : 0;
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -166,7 +225,7 @@ $current_user_id = (int)($_SESSION['user_id'] ?? 0);
         <div class="col-md-4">
             <div class="card arsha-card p-3">
                 <div class="text-muted small">Total Uploaded Chapter Videos</div>
-                <h3 class="fw-bold mb-0" style="color:#FE5D37;"><?= $video_count ?></h3>
+                <h3 class="fw-bold mb-0" style="color:#00892a;"><?= $video_count ?></h3>
             </div>
         </div>
         <div class="col-md-4">
@@ -191,7 +250,7 @@ $current_user_id = (int)($_SESSION['user_id'] ?? 0);
                     <tr>
                         <th>Class</th>
                         <th>Subject</th>
-                        <th>Chapter</th>
+                        <th>Video / Chapter</th>
                         <th>Source</th>
                         <th>Action</th>
                     </tr>
@@ -204,7 +263,10 @@ $current_user_id = (int)($_SESSION['user_id'] ?? 0);
                         <tr>
                             <td><?= e($l['class_name']) ?></td>
                             <td><?= e($l['subject_name']) ?></td>
-                            <td>Ch. <?= (int)$l['chapter_number'] ?> — <?= e($l['chapter_title']) ?></td>
+                            <td>
+                                <span class="badge me-1" style="background-color:#00892a;"><?= e($l['lesson_code']) ?></span>
+                                (Ch. <?= (int)$l['chapter_number'] ?>) — <?= e($l['chapter_title']) ?>
+                            </td>
                             <td><span class="badge bg-light text-dark border"><?= e($l['video_type']) ?></span></td>
                             <td>
                                 <form method="POST" class="d-inline" onsubmit="return confirm('Delete this video?');">
@@ -330,6 +392,60 @@ $current_user_id = (int)($_SESSION['user_id'] ?? 0);
             </table>
         </div>
     </div>
+
+    <div class="card arsha-card mt-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center fw-bold">
+            <span>Submitted Contact Inquiries</span>
+            <span class="badge rounded-pill text-bg-light border"><?= $inquiry_count ?></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-striped mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Sender</th>
+                        <th>Contact</th>
+                        <th>Topic</th>
+                        <th>Message</th>
+                        <th>Received</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (!$inquiries || $inquiries->num_rows === 0): ?>
+                    <tr><td colspan="6" class="text-center text-muted py-3">No contact inquiries submitted yet.</td></tr>
+                <?php else: ?>
+                    <?php while ($inq = $inquiries->fetch_assoc()): ?>
+                        <tr>
+                            <td class="fw-semibold"><?= e($inq['full_name']) ?></td>
+                            <td class="small">
+                                <?php if (!empty($inq['phone'])): ?>
+                                    <div><i class="bi bi-telephone me-1"></i><?= e($inq['phone']) ?></div>
+                                <?php endif; ?>
+                                <?php if (!empty($inq['email'])): ?>
+                                    <div><i class="bi bi-envelope me-1"></i><?= e($inq['email']) ?></div>
+                                <?php endif; ?>
+                                <?php if (empty($inq['phone']) && empty($inq['email'])): ?>
+                                    <span class="text-muted">—</span>
+                                <?php endif; ?>
+                            </td>
+                            <td><span class="badge bg-light text-dark border"><?= e($inq['topic']) ?></span></td>
+                            <td class="small" style="max-width: 340px; white-space: pre-line;"><?= e($inq['message']) ?></td>
+                            <td class="small text-nowrap"><?= e($inq['created_at']) ?></td>
+                            <td>
+                                <form method="POST" class="d-inline" onsubmit="return confirm('Delete this inquiry?');">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="delete_inquiry_id" value="<?= (int)$inq['id'] ?>">
+                                    <button type="submit" class="btn btn-danger btn-sm rounded-pill px-3">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    <?php endwhile; ?>
+                <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
 </main>
 
 <?php include '../includes/footer.php'; ?>

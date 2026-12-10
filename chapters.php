@@ -17,10 +17,36 @@ $sub_stmt->bind_param("i", $subject_id);
 $sub_stmt->execute();
 $subject = $sub_stmt->get_result()->fetch_assoc();
 
-$stmt = $conn->prepare("SELECT * FROM lessons WHERE class_id = ? AND subject_id = ? ORDER BY chapter_number ASC");
+$hasCodeCol = false;
+$colCheck = $conn->query("SHOW COLUMNS FROM lessons LIKE 'lesson_code'");
+if ($colCheck && $colCheck->num_rows > 0) {
+    $hasCodeCol = true;
+}
+
+$orderBy = $hasCodeCol
+    ? "chapter_number ASC, CAST(SUBSTRING_INDEX(lesson_code, '.', 1) AS UNSIGNED) ASC, CAST(SUBSTRING_INDEX(CONCAT(lesson_code, '.0'), '.', -1) AS UNSIGNED) ASC, id ASC"
+    : "chapter_number ASC, id ASC";
+
+$stmt = $conn->prepare("SELECT * FROM lessons WHERE class_id = ? AND subject_id = ? ORDER BY {$orderBy}");
 $stmt->bind_param("ii", $assigned_class_id, $subject_id);
 $stmt->execute();
-$lessons = $stmt->get_result();
+$res = $stmt->get_result();
+
+$chapters_grouped = [];
+$fallback_idx = [];
+while ($row = $res->fetch_assoc()) {
+    $chNum = (int)$row['chapter_number'];
+    if (!isset($fallback_idx[$chNum])) {
+        $fallback_idx[$chNum] = 0;
+    }
+    $fallback_idx[$chNum]++;
+    if ($hasCodeCol && !empty($row['lesson_code'])) {
+        $row['display_code'] = (string)$row['lesson_code'];
+    } else {
+        $row['display_code'] = $chNum . '.' . $fallback_idx[$chNum];
+    }
+    $chapters_grouped[$chNum][] = $row;
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -48,31 +74,40 @@ $lessons = $stmt->get_result();
         </a>
     </div>
 
-    <?php if ($lessons->num_rows === 0): ?>
+    <?php if (empty($chapters_grouped)): ?>
         <div class="alert alert-info">No videos uploaded for this subject yet.</div>
     <?php else: ?>
-        <div class="row g-4">
-            <?php while ($row = $lessons->fetch_assoc()): ?>
-            <div class="col-md-6">
-                <div class="card arsha-card h-100 overflow-hidden">
-                    <div class="card-header bg-white fw-bold py-3">
-                        Chapter <?= (int)$row['chapter_number'] ?>: <?= e($row['chapter_title']) ?>
-                    </div>
-                    <div class="card-body">
-                        <?php if ($row['video_type'] === 'upload'): ?>
-                            <video width="100%" height="260" controls controlsList="nodownload" class="rounded bg-dark">
-                                <source src="stream_video.php?id=<?= (int)$row['id'] ?>" type="video/mp4">
-                            </video>
-                        <?php else: ?>
-                            <div class="ratio ratio-16x9">
-                                <iframe src="<?= e($row['video_path']) ?>" allowfullscreen></iframe>
+        <?php foreach ($chapters_grouped as $chNum => $videos): ?>
+            <div class="mb-5">
+                <div class="d-flex align-items-center justify-content-between border-bottom pb-2 mb-3">
+                    <h4 class="fw-bold mb-0">Chapter <?= (int)$chNum ?></h4>
+                    <span class="badge rounded-pill text-bg-light border"><?= count($videos) ?> Video<?= count($videos) === 1 ? '' : 's' ?></span>
+                </div>
+                <div class="row g-4">
+                    <?php foreach ($videos as $row): ?>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="card arsha-card h-100 overflow-hidden">
+                            <div class="card-header bg-white fw-bold py-3">
+                                <span class="badge me-1" style="background-color:#00892a;"><?= e($row['display_code']) ?></span>
+                                <?= e($row['chapter_title']) ?>
                             </div>
-                        <?php endif; ?>
+                            <div class="card-body">
+                                <?php if ($row['video_type'] === 'upload'): ?>
+                                    <video width="100%" height="220" controls controlsList="nodownload" class="rounded bg-dark">
+                                        <source src="stream_video.php?id=<?= (int)$row['id'] ?>" type="video/mp4">
+                                    </video>
+                                <?php else: ?>
+                                    <div class="ratio ratio-16x9">
+                                        <iframe src="<?= e($row['video_path']) ?>" allowfullscreen></iframe>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
                     </div>
+                    <?php endforeach; ?>
                 </div>
             </div>
-            <?php endwhile; ?>
-        </div>
+        <?php endforeach; ?>
     <?php endif; ?>
 </main>
 

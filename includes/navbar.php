@@ -11,7 +11,7 @@ if (!function_exists('e')) {
     <a class="navbar-brand d-flex align-items-center gap-2 py-0" href="<?= e($bp) ?>index.php">
       <img src="<?= e($bp) ?>assets/images/arsha-logo-full.png" alt="Dr. Yesodharan's Arsha International Model School Emblem"
            height="54" style="width:auto; object-fit:contain;">
-      
+     
     </a>
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#arshaNav"
@@ -22,9 +22,8 @@ if (!function_exists('e')) {
     <div class="collapse navbar-collapse" id="arshaNav">
       <ul class="navbar-nav mx-auto mb-2 mb-lg-0">
         <li class="nav-item"><a class="nav-link" href="<?= e($bp) ?>index.php">Home</a></li>
-        <li class="nav-item"><a class="nav-link" href="<?= e($bp) ?>index.php#about">About Us</a></li>
-        <li class="nav-item"><a class="nav-link" href="<?= e($bp) ?>index.php#facilities">School Info</a></li>
-        <li class="nav-item"><a class="nav-link" href="<?= e($bp) ?>index.php#contact">Contact Us</a></li>
+        <li class="nav-item"><a class="nav-link" href="https://arshainternationalschool.com/" target="_blank">Official Website</a></li>
+        <li class="nav-item"><a class="nav-link" href="<?= e($bp) ?>contact.php">Contact Us</a></li>
       </ul>
 
       <div class="d-flex flex-wrap align-items-center gap-2">
@@ -42,3 +41,12 @@ if (!function_exists('e')) {
     </div>
   </div>
 </nav>
+
+
+
+
+
+
+
+
+
